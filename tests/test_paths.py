@@ -486,6 +486,18 @@ def test_is_hidden_invalid(abs_path, abs_root):
         is_hidden(abs_path, abs_root)
 
 
+def test_is_hidden_anchor_and_nonexistent_root():
+    assert not is_hidden(Path(Path.cwd().anchor))
+
+    with pytest.raises(ValueError, match="abs_path"):
+        is_hidden(Path("."), Path("."))
+
+    with tempfile.TemporaryDirectory() as root:
+        missing_root = Path(root) / "missing-root"
+        child = missing_root / "visible" / "file.txt"
+        assert not is_hidden(child, missing_root)
+
+
 @pytest.mark.skipif(
     not (
         sys.platform == "win32"

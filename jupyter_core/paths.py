@@ -556,17 +556,16 @@ def is_hidden(abs_path: str | Path, abs_root: str | Path = "") -> bool:
     abs_path = Path(os.path.normpath(abs_path))
     if abs_root:
         abs_root = Path(os.path.normpath(abs_root))
-    else:
-        abs_root = list(abs_path.parents)[-1]
 
-    if abs_path == abs_root:
-        # root itself is never hidden
-        return False
-
-    # check that arguments are valid
+    # Validate the path before deriving a default root. Relative paths do not
+    # have a meaningful anchor and equal relative arguments must still fail.
     if not abs_path.is_absolute():
         _msg = f"{abs_path=} is not absolute. abs_path must be absolute."
         raise ValueError(_msg)
+    if not abs_root:
+        # ``parents`` is empty for an anchor such as ``/``; ``anchor`` safely
+        # handles both POSIX roots and Windows drive roots.
+        abs_root = Path(abs_path.anchor)
     if not abs_root.is_absolute():
         _msg = f"{abs_root=} is not absolute. abs_root must be absolute."
         raise ValueError(_msg)
@@ -575,6 +574,10 @@ def is_hidden(abs_path: str | Path, abs_root: str | Path = "") -> bool:
             f"{abs_path=} is not a subdirectory of {abs_root=}. abs_path must be within abs_root."
         )
         raise ValueError(_msg)
+
+    if abs_path == abs_root:
+        # root itself is never hidden
+        return False
 
     if is_file_hidden(abs_path):
         return True
@@ -586,10 +589,10 @@ def is_hidden(abs_path: str | Path, abs_root: str | Path = "") -> bool:
     # check UF_HIDDEN on any location up to root.
     # is_file_hidden() already checked the file, so start from its parent dir
     for parent in abs_path.parents:
-        if not parent.exists():
-            continue
         if parent == abs_root:
             break
+        if not parent.exists():
+            continue
         try:
             # may fail on Windows junctions
             st = parent.lstat()
